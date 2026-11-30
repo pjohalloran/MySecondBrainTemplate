@@ -1,87 +1,73 @@
 # Second Brain template
 
-An empty personal knowledge base in the style of Karpathy's **LLM Wiki**. You clip sources into `raw/`, an AI coding agent (Claude Code or Codex) reads them and writes and maintains a linked wiki in `wiki/`, Obsidian is the viewer, and git is the sync and history.
+A starter for a personal knowledge base in the style of Karpathy's **LLM Wiki**. You collect sources (articles, notes, PDFs) in `raw/`. An AI coding agent (Claude Code or Codex) reads them and writes and maintains a linked wiki in `wiki/`. Obsidian is the viewer, and git is the sync and history.
 
 This template contains the workflows, structure, AI rules, skills and scripts only. It holds no notes: `raw/` and `wiki/` start empty.
 
-- `raw/`: sources you clip (immutable once committed)
-- `wiki/`: pages the agent writes and maintains. Start at `wiki/index.md`.
-- `.ai/`: the agent-neutral rules (`.ai/rules/`) and skills (`.ai/skills/`). `AGENTS.md` and `CLAUDE.md` are short pointers to it.
-- `scripts/`: vault checks, local search, and an optional scheduled ingest.
+```
+you clip / drop a file ──▶ raw/            immutable sources
+                             │  agent: /ingest
+                             ▼
+                          wiki/            sources, concepts, entities, synthesis (agent-written, linked)
+                             │  /ask, /daily, /weekly, search
+                             ▼
+                          answers, briefs, reviews
+```
 
-## Setup
-1. **Make your own copy.** Use this repository as a template (or clone it), then point `origin` at a **private** repository of your own. Agents read everything in the vault, so keep it private.
-2. **Install the tools** (macOS):
-   ```bash
-   xcode-select --install        # git and python3, if not already there
-   brew install ripgrep          # rg, for exact-text search and the search fallback
-   ./scripts/check-tools.sh      # checks everything, including FTS5 in macOS's sqlite3, and prints fixes
-   ```
-   SQLite comes with macOS (`/usr/bin/sqlite3`, plus the `sqlite3` module inside python3), and both normally include FTS5, so nothing else is needed. Only if `check-tools.sh` reports FTS5 missing do you need `brew install sqlite`. On Linux, install `git`, `python3` and `ripgrep` with your package manager.
-3. **Fill in your profile:** `cp .ai/owner.example.md .ai/rules/owner.md` and edit it (jurisdiction, currency, topics). Agents apply it to every page.
-4. **Optional:** `./scripts/link-agents.sh` creates gitignored `.claude/skills` and `.agents/skills` symlinks to `.ai/skills`, so Claude Code and Codex list the skills natively. The pointer files tell agents to read `.ai/skills/` anyway.
-5. **Open it in Obsidian:** *Open folder as vault*. To sync automatically, install the **Obsidian Git** community plugin and set: pull on startup on, auto commit-and-sync every 10 minutes, pull before push on.
+## What you need
+| Tool | Why | Install (macOS) |
+|---|---|---|
+| git | history and sync | `xcode-select --install` |
+| python3 | check script and search index (standard library only) | `xcode-select --install` |
+| ripgrep (`rg`) | exact-text search and the search fallback | `brew install ripgrep` |
+| SQLite with FTS5 | ranked search | already in macOS's `/usr/bin/sqlite3` and in python3's `sqlite3` module; nothing to install |
+| [Obsidian](https://obsidian.md) | viewing and browsing the wiki | download from the site |
+| Claude Code or Codex | the agent that maintains `wiki/` | see their own install docs |
+
+On Linux, install `git`, `python3` and `ripgrep` with your package manager. `./scripts/check-tools.sh` checks everything, including FTS5, and prints a fix for anything missing. Only if it reports FTS5 missing do you need `brew install sqlite`.
+
+## Getting started
+1. **Create your own copy.** On GitHub choose **Use this template → Create a new repository** and make it **private** (agents read everything in the vault, so keep it private). Or clone this repository and point `origin` at a private repository of your own. Then clone your copy to your machine.
+2. **Check the tools:** `./scripts/check-tools.sh`.
+3. **Write your owner profile.** `cp .ai/owner.example.md .ai/rules/owner.md`, then fill it in (jurisdiction, currency, language, topics). Agents read every file in `.ai/rules/`, so this shapes every page they write. Commit it.
+4. **Open the folder in Obsidian** (*Open folder as vault*).
+5. **Set up Obsidian Git** (optional but recommended): *Settings → Community plugins → Browse → Git*, install and enable it, then set pull on startup on, auto commit-and-sync every 10 minutes, and pull before push on. It keeps your machines in sync through git. Do not also run Obsidian's paid core **Sync** on the same folder: two sync systems editing the same files cause conflicts and duplicates.
+6. **Set up the Web Clipper** so clips land in `raw/` with clean names: see [docs/web-clipper.md](docs/web-clipper.md). A ready-to-import template is in `docs/`.
+7. **Your first ingest.** Clip an article (or drop a markdown note into `raw/`), run `claude` or `codex` in this folder and type `/ingest` (Codex: `$ingest`), or just say "ingest". Then open `wiki/index.md` in Obsidian.
 
 ## Daily use
 | Action | How |
 |---|---|
-| Capture | Obsidian Web Clipper → `raw/`, or drop a note or PDF in `raw/` |
-| File it | Run `claude` or `codex` in this folder, then `/ingest` (Codex: `$ingest`), or just say "ingest" (or let the scheduled job do it) |
+| Capture | Web Clipper → `raw/`, or drop a note or PDF in `raw/` |
+| File it | `/ingest` (Codex: `$ingest`), or say "ingest", or let the scheduled job do it |
 | Ask | `/ask what do I know about <topic>?` |
 | Daily brief | `/daily` |
 | Weekly review | `/weekly` |
+| Search | `./scripts/search.sh <words>` |
+| Health check | `./scripts/check-vault.sh` |
 
-## Web Clipper settings
-In the Obsidian Web Clipper extension, edit the template you use for articles:
-- **Note location:** `raw`
-- **Note name:** `{{date|date:"YYYY-MM-DD"}}-{{title|lower|replace:" ":"-"|replace:"/[^a-z0-9-]/g":""|safe_name}}`. This aims for date-prefixed kebab-case names with no spaces or `%`; if the filter syntax differs in your clipper version, the goal is simply a date-prefixed slug.
-- **Properties:** set `author` to `{{author}}` as plain text. Remove the default `[[ ]]` wrapping, which creates junk graph nodes. Keep `source`, `published`, `created` and `tags: clippings`.
+## Guides
+- [docs/usage.md](docs/usage.md): the daily and weekly workflow, search, reliability labels, how `raw/` stays immutable, how re-clips work, how the wiki is organised as it grows.
+- [docs/web-clipper.md](docs/web-clipper.md): install, import the template, and every setting.
+- [docs/agents.md](docs/agents.md): how Claude Code and Codex find the rules and skills, the triggers, and the optional scheduled ingest.
+- [docs/customising.md](docs/customising.md): adapting the rules to another country, domain or language.
+- [CONTRIBUTING.md](CONTRIBUTING.md): changing the template itself.
 
-The Web Clipper always saves a **new** file; it never edits an earlier clip. That's fine: when a new clip has the same URL as an existing source page, ingest adds the new file to that page's `raw:` list instead of creating a duplicate.
-
-## raw/ is immutable
-`scripts/check-vault.sh` fails if any commit (or uncommitted change) edits, renames or deletes a file in `raw/`. If you ever do that on purpose, add the commit's full hash, the date and the reason to `scripts/raw-allowlist.txt` and ask the agent to log it and fix the `raw:` paths.
+## What's in the repo
+```
+raw/                 your sources (immutable once committed)
+wiki/                agent-written pages: index.md, log.md, sources/, concepts/, entities/, synthesis/
+.ai/rules/           the rules agents follow (overview, page conventions, operations, git and safety, your owner.md)
+.ai/skills/          ingest, ask, daily, weekly
+AGENTS.md, CLAUDE.md short pointers to .ai/ for Codex and Claude Code
+scripts/             check-vault, search, build-index, check-tools, nightly-ingest, link-agents, launchd/
+docs/                guides and the Web Clipper template
+.obsidian/           shared Obsidian settings (no per-device state)
+.github/workflows/   runs the vault check on every push and pull request
+```
 
 ## Checks
-`scripts/check-vault.sh` is read-only and fails if a `raw/` file was modified, deleted or renamed (`raw/README.md` is exempt), a `[[wikilink]]` in `wiki/` points nowhere, a page lacks frontmatter (`type`, `tags`, `updated`; source pages also `raw:` and `reliability:`), or a page has no described line in `wiki/index.md`. The ingest skill and the scheduled job run it before committing; run it yourself after hand edits.
-
-`.github/workflows/check-vault.yml` runs the same check on every push and pull request when the repository is on GitHub. Delete it if you don't want it.
-
-## Search
-Agents look things up in this order: `wiki/index.md`, then the local search index, then the pages themselves, and `raw/` only to verify a claim (rules in `.ai/rules/operations.md`, "Search tools").
-
-- `./scripts/search.sh <words>`: ranked full-text search (SQLite FTS5) over `wiki/` and `raw/`. Add `--layer wiki`, `--type concept`, `--reliability primary analysis` or `-n 5` to narrow it. `./scripts/search.sh reliability` lists sources by reliability.
-- `./scripts/search.sh stale 90`: time-sensitive pages not updated in 90+ days. Also `tag <tag>`, `links <page>` (backlinks), `orphans`, `sql "SELECT …"`, `status`.
-- The index lives in `.search/vault.db`. It is gitignored, rebuilt automatically whenever a file changed, and safe to delete. `./scripts/build-index.sh` rebuilds it by hand.
-- `rg` (ripgrep) handles exact strings, and is the fallback if SQLite FTS5 isn't available.
-
-## Scheduled ingest (optional, one machine only)
-`scripts/nightly-ingest.sh` pulls, asks the agent to ingest any `raw/` file not yet listed in a source page's `raw:` frontmatter, then commits and pushes only if all safety checks pass: no `raw/` file changed, nothing outside `wiki/` touched, and `scripts/check-vault.sh` is green. If a check fails it leaves the edits uncommitted, and later runs skip until you sort them out.
-
-Try it by hand first, so `claude` or `codex` is logged in and any macOS prompts are approved:
-```bash
-DRY_RUN=1 ./scripts/nightly-ingest.sh            # shows what it would ingest; changes nothing
-NO_PUSH=1 ./scripts/nightly-ingest.sh            # real ingest, commit locally, no push
-AGENT=codex NO_PUSH=1 ./scripts/nightly-ingest.sh
-```
-
-Schedule it with launchd (macOS). The job runs at **09:00 and at login**. A sleeping Mac runs nothing; if it slept through 09:00, launchd runs the missed job once on wake. Run this from the vault folder:
-```bash
-NAME="$(basename "$PWD" | tr -cs 'A-Za-z0-9.-' '-' | sed 's/-$//')"
-PLIST=~/Library/LaunchAgents/local.$NAME.ingest.plist
-sed -e "s|__HOME__|$HOME|g" -e "s|__VAULT__|$PWD|g" -e "s|__NAME__|$NAME|g" scripts/launchd/scheduled-ingest.plist > "$PLIST"
-plutil -lint "$PLIST"
-launchctl bootstrap gui/$(id -u) "$PLIST"
-launchctl kickstart gui/$(id -u)/local.$NAME.ingest   # optional: run once now
-tail -f ~/Library/Logs/$NAME-ingest.log
-```
-- To change the time, edit `Hour`/`Minute` (or `AGENT`) in the installed plist, then `launchctl bootout gui/$(id -u)/local.$NAME.ingest` and bootstrap again.
-- Check `which claude codex git` matches the plist's `PATH`.
-- Pushing needs your SSH key without a prompt (`AddKeysToAgent yes` and `UseKeychain yes` in `~/.ssh/config`).
-- Remove: `launchctl bootout gui/$(id -u)/local.$NAME.ingest && rm "$PLIST"`.
-- Enable it on one machine only, so two machines don't race each other.
-
-If that's too unpredictable, skip scheduling and just say "ingest" in Claude Code or Codex when you sit down: it does the same thing.
+`./scripts/check-vault.sh` is read-only and fails if a `raw/` file was modified, deleted or renamed (`raw/README.md` is exempt), a `[[wikilink]]` in `wiki/` points nowhere, a page lacks frontmatter (`type`, `tags`, `updated`; source pages also `raw:` and `reliability:`), or a page has no described line in `wiki/index.md`. The ingest skill runs it before committing; run it yourself after hand edits. `.github/workflows/check-vault.yml` runs it on every push and pull request when the repository is on GitHub; delete that file if you don't want it.
 
 ## Running the scripts
 Run them from the vault folder as `./scripts/<name>.sh` (or `bash scripts/<name>.sh`). Never `source` them or start them with `.`: that runs their `exit` inside your own shell and closes the Terminal window, so they refuse to run that way.
