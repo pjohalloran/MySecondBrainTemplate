@@ -42,21 +42,39 @@ AGENT=codex NO_PUSH=1 ./scripts/nightly-ingest.sh
 ```
 
 ### Schedule it with launchd (macOS)
-The job runs at **09:00 and at login**. A sleeping Mac runs nothing; if it slept through 09:00, launchd runs the missed job once on wake. Run this from the vault folder:
-```bash
-NAME="$(basename "$PWD" | tr -cs 'A-Za-z0-9.-' '-' | sed 's/-$//')"
-PLIST=~/Library/LaunchAgents/local.$NAME.ingest.plist
-sed -e "s|__HOME__|$HOME|g" -e "s|__VAULT__|$PWD|g" -e "s|__NAME__|$NAME|g" scripts/launchd/scheduled-ingest.plist > "$PLIST"
-plutil -lint "$PLIST"
-launchctl bootstrap gui/$(id -u) "$PLIST"
-launchctl kickstart gui/$(id -u)/local.$NAME.ingest   # optional: run once now
-tail -f ~/Library/Logs/$NAME-ingest.log
-```
-- To change the time or the agent, edit `Hour`/`Minute` or `AGENT` in the installed plist, then `launchctl bootout gui/$(id -u)/local.$NAME.ingest` and bootstrap again.
-- Check `which claude codex git` matches the plist's `PATH`.
-- Cloning and pushing need your SSH key without a prompt (`AddKeysToAgent yes` and `UseKeychain yes` in `~/.ssh/config`). The script runs ssh in non-interactive mode, so a missing key shows as an authentication failure in the log instead of hanging.
-- The throwaway clone is disposable: delete the `second-brain-ingest` cache folder any time and it is recreated.
-- Remove: `launchctl bootout gui/$(id -u)/local.$NAME.ingest && rm "$PLIST"`.
-- Enable it on one machine only, so two machines don't race each other.
+`./scripts/schedule.sh` installs, removes and checks a per-user launchd job that runs the scheduled ingest once a day and at every login.
 
-If scheduling is too unpredictable (a closed laptop runs nothing), skip it and say "ingest" when you sit down: it does the same thing. On Linux, run the script from cron or a systemd timer instead; the script itself is portable bash and python.
+**Before you start**
+- A Mac and the vault folder cloned from your remote (the job needs `origin`).
+- `claude` or `codex` installed and logged in, and your SSH key usable without a prompt (`ssh -T git@<your git host>` works; `AddKeysToAgent yes` and `UseKeychain yes` in `~/.ssh/config`).
+- Run the ingest by hand first, so any macOS prompts are approved and you see what it does:
+  ```bash
+  DRY_RUN=1 ./scripts/nightly-ingest.sh      # lists what it would ingest; no agent, no commit, no push
+  NO_PUSH=1 ./scripts/nightly-ingest.sh    # real ingest and commit in the throwaway clone; nothing pushed
+  ```
+
+**Install**
+```bash
+./scripts/schedule.sh install --dry-run             # shows exactly what it would do, changes nothing
+./scripts/schedule.sh install                       # asks to confirm, then installs; default 09:00, agent claude
+./scripts/schedule.sh install --hour 13 --minute 30 --agent codex --yes
+```
+It writes `~/Library/LaunchAgents/local.<vault-folder-name>.ingest.plist` and loads it. The job also runs once right away when it is loaded. Running `install` again replaces the earlier install cleanly, which is how you change the time or agent.
+
+**Check, logs, remove**
+```bash
+./scripts/schedule.sh status       # installed? loaded? schedule, last exit code, last log lines
+tail -f ~/Library/Logs/<vault-folder-name>-ingest.log
+./scripts/schedule.sh uninstall    # asks to confirm, unloads the job, deletes only its plist
+```
+
+**What it touches:** only that one plist in `~/Library/LaunchAgents` and the launchd job; the job writes its log to `~/Library/Logs` and keeps a throwaway clone in `~/Library/Caches/second-brain-ingest/`. `uninstall` removes the job and the plist and leaves the log and cache (delete them by hand if you like). It never changes your vault folder, your git settings or any other launchd job.
+
+**Troubleshooting**
+- *Nothing ran:* a sleeping Mac (lid closed) runs nothing. If it slept through the scheduled time, launchd runs the missed job once on wake; a Mac that was shut down runs it at the next login. If that is too unpredictable, skip scheduling and say "ingest" when you sit down.
+- *"authentication failed" in the log:* the SSH key needs a passphrase prompt or isn't loaded under launchd. Fix `~/.ssh/config` as above (and `ssh-add --apple-use-keychain <key>` once), then run `NO_PUSH=1 ./scripts/nightly-ingest.sh` by hand to confirm.
+- *"'claude' not found":* the job's `PATH` is `~/.local/bin:/opt/homebrew/bin:/usr/local/bin` plus the system folders. Check `which claude codex git`; if yours is elsewhere, link it into one of those folders.
+- *Stopped for safety:* the log says why (the agent touched `raw/`, `check-vault.sh` failed, a push was rejected twice). Nothing is pushed, and the next run starts clean from origin.
+- *Enable it on one Mac only,* so two machines don't race each other.
+
+On Linux, run `scripts/nightly-ingest.sh` from cron or a systemd timer instead; the script itself is portable bash and python.

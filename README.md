@@ -60,7 +60,7 @@ wiki/                agent-written pages: index.md, log.md, sources/, concepts/,
 .ai/rules/           the rules agents follow (overview, page conventions, operations, git and safety, your owner.md)
 .ai/skills/          ingest, ask, daily, weekly
 AGENTS.md, CLAUDE.md short pointers to .ai/ for Codex and Claude Code
-scripts/             check-vault, search, build-index, check-tools, nightly-ingest, link-agents, launchd/
+scripts/             check-vault, search, build-index, check-tools, nightly-ingest, schedule (launchd install/uninstall), link-agents, launchd/
 docs/                guides and the Web Clipper template
 .obsidian/           shared Obsidian settings (no per-device state)
 .github/workflows/   runs the vault check on every push and pull request

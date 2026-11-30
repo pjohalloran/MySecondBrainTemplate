@@ -143,6 +143,10 @@ for p in pages:
 # 5. Claims that rest on external pages not saved in raw/ (information only, never a failure).
 #    Marker, written after the claim: (external, not saved: <URL>). See .ai/rules/page-conventions.md.
 ext_re = re.compile(r"\(external, not saved: (https?://[^\s)]+)\)")
+def norm_url(u):
+    # compare URLs ignoring scheme, "www.", query, fragment and a trailing slash
+    u = re.sub(r"^https?://(www\.)?", "", u.strip().strip("\"'"), flags=re.I)
+    return re.split(r"[?#]", u)[0].rstrip("/").lower()
 ext = {}
 for p in pages:
     for m in ext_re.finditer(open(p, encoding="utf-8").read()):
@@ -152,18 +156,23 @@ if ext:
     for d, dirs, files in os.walk("raw"):
         for f in files:
             if f.endswith(".md"):
-                head = open(os.path.join(d, f), encoding="utf-8", errors="replace").read(4000)
-                fm5 = frontmatter(head) or {}
-                u = (fm5.get("source") or fm5.get("url") or "").strip("\"'").rstrip("/")
+                full = open(os.path.join(d, f), encoding="utf-8", errors="replace").read()
+                fm5 = frontmatter(full[:4000]) or {}
+                u = norm_url(fm5.get("source") or fm5.get("url") or "")
                 if u:
-                    clips[u] = os.path.join(d, f)
+                    end = full.find("\n---", 4)
+                    body = full[end + 4:] if end != -1 else full
+                    clips[u] = (os.path.join(d, f), len(body.strip()) < 100)
     n = sum(len(v) for v in ext.values())
     print(f"note external: {n} claim(s) rest on {len(ext)} page(s) not saved in raw/ (clip them to upgrade; not an error):")
     for u in sorted(ext):
         where = ", ".join(sorted(set(ext[u])))
         print(f"  {u}  x{len(ext[u])}  in {where}")
-        if u in clips:
-            print(f"    -> already clipped as {clips[u]}: run ingest to replace the marker(s) with a link")
+        c = clips.get(norm_url(u))
+        if c and c[1]:
+            print(f"    -> clipped as {c[0]}, but the clip has no page text: re-clip it")
+        elif c:
+            print(f"    -> already clipped as {c[0]}: run ingest to replace the marker(s) with a link")
 
 if problems:
     print("FAIL wiki:")

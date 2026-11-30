@@ -1,16 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  Template for a per-user launchd job that runs scripts/nightly-ingest.sh daily at 09:00 and at login.
-  Not active until installed; see README.md, "Scheduled ingest". launchd does not expand ~ or $HOME,
-  so the install command fills in the placeholders:
-    __HOME__   your home folder
-    __VAULT__  the full path of this vault
-    __NAME__   a short name for the job, e.g. the vault's folder name (letters, digits, dots, dashes)
+  Template for a per-user launchd job that runs scripts/nightly-ingest.sh once a day and at login.
+  Not active until installed: run ./scripts/schedule.sh install (see README.md, "Scheduled ingest").
+  launchd does not expand ~ or $HOME, so schedule.sh fills in the placeholders:
+    __HOME__    your home folder
+    __VAULT__   the full path of this vault
+    __NAME__    a short name for the job, from the vault's folder name (letters, digits, dots, dashes)
+    __AGENT__   claude or codex
+    __HOUR__, __MINUTE__   the daily start time (default 09:00)
   The job works in a throwaway clone of origin (see the header of scripts/nightly-ingest.sh), never in the live vault.
   Nothing runs while the Mac is asleep (lid closed). If it was asleep at 09:00, launchd runs the
-  missed job once when it wakes; RunAtLoad also runs it at login/restart. To change the time,
-  edit Hour/Minute below and reload (see README).
+  missed job once when it wakes; RunAtLoad also runs it at login/restart. To change the time or
+  agent, run ./scripts/schedule.sh install again with its hour, minute or agent options.
 -->
 <plist version="1.0">
 <dict>
@@ -33,15 +35,15 @@
     <string>__HOME__/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
     <!-- claude or codex -->
     <key>AGENT</key>
-    <string>claude</string>
+    <string>__AGENT__</string>
   </dict>
 
   <key>StartCalendarInterval</key>
   <dict>
     <key>Hour</key>
-    <integer>9</integer>
+    <integer>__HOUR__</integer>
     <key>Minute</key>
-    <integer>0</integer>
+    <integer>__MINUTE__</integer>
   </dict>
 
   <key>RunAtLoad</key>
