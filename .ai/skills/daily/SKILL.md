@@ -10,6 +10,6 @@ Daily routine for this vault:
    - what was added since yesterday (from `wiki/log.md`)
    - one connection between a new item and something older in the wiki
    - any page tagged `time-sensitive` whose `updated` date is more than 90 days old: `scripts/search.sh stale 90`
-4. Commit with message `Daily: <date>`. Do not push unless the user asks.
+4. Commit with message `Daily: <date>`. Do not push unless the user asks. If git cannot run or commit here (sandbox), leave the edits uncommitted and say so in the brief; never try to bypass the sandbox.
 
 Any extra text after the skill name is additional instructions for this run.

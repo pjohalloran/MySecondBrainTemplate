@@ -8,6 +8,7 @@
 #   3. every wiki page has frontmatter with type, tags and updated (source pages also need raw:, whose files must exist,
 #      and a valid reliability: value)
 #   4. every page in wiki/{sources,concepts,entities,synthesis} has exactly one described line in wiki/index.md
+# It also LISTS (never fails on) claims marked `(external, not saved: <URL>)`, i.e. resting on a web page not saved in raw/.
 # Usage: scripts/check-vault.sh        (run from anywhere; needs git and python3)
 # Read-only: it never changes a file. Used by the scheduled ingest script and the GitHub Actions check.
 set -euo pipefail
@@ -138,6 +139,31 @@ for p in pages:
         problems.append(f"listed {len(found)} times in index.md: {name}")
     elif not re.match(r"^:\s*\S.{5,}", found[0]):
         problems.append(f"index.md line has no description: [[{name}]]")
+
+# 5. Claims that rest on external pages not saved in raw/ (information only, never a failure).
+#    Marker, written after the claim: (external, not saved: <URL>). See .ai/rules/page-conventions.md.
+ext_re = re.compile(r"\(external, not saved: (https?://[^\s)]+)\)")
+ext = {}
+for p in pages:
+    for m in ext_re.finditer(open(p, encoding="utf-8").read()):
+        ext.setdefault(m.group(1).rstrip("/"), []).append(os.path.basename(p))
+if ext:
+    clips = {}
+    for d, dirs, files in os.walk("raw"):
+        for f in files:
+            if f.endswith(".md"):
+                head = open(os.path.join(d, f), encoding="utf-8", errors="replace").read(4000)
+                fm5 = frontmatter(head) or {}
+                u = (fm5.get("source") or fm5.get("url") or "").strip("\"'").rstrip("/")
+                if u:
+                    clips[u] = os.path.join(d, f)
+    n = sum(len(v) for v in ext.values())
+    print(f"note external: {n} claim(s) rest on {len(ext)} page(s) not saved in raw/ (clip them to upgrade; not an error):")
+    for u in sorted(ext):
+        where = ", ".join(sorted(set(ext[u])))
+        print(f"  {u}  x{len(ext[u])}  in {where}")
+        if u in clips:
+            print(f"    -> already clipped as {clips[u]}: run ingest to replace the marker(s) with a link")
 
 if problems:
     print("FAIL wiki:")

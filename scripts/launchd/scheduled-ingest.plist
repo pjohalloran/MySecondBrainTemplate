@@ -7,6 +7,7 @@
     __HOME__   your home folder
     __VAULT__  the full path of this vault
     __NAME__   a short name for the job, e.g. the vault's folder name (letters, digits, dots, dashes)
+  The job works in a throwaway clone of origin (see the header of scripts/nightly-ingest.sh), never in the live vault.
   Nothing runs while the Mac is asleep (lid closed). If it was asleep at 09:00, launchd runs the
   missed job once when it wakes; RunAtLoad also runs it at login/restart. To change the time,
   edit Hour/Minute below and reload (see README).

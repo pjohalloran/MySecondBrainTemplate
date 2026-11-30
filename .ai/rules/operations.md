@@ -9,6 +9,7 @@
 2. Create `wiki/sources/<slug>.md` from the template. Before creating any concept or entity page, `scripts/search.sh <key terms> --layer wiki` to find an existing page to merge into.
 3. For each concept/entity mentioned: update the existing page (merge, don't duplicate) or create a new one.
 4. Add backlinks both ways; update affected `synthesis/` pages if the new source changes their conclusions.
+   - If the new source's URL matches an `(external, not saved: <URL>)` marker anywhere in `wiki/` (`rg -F "external, not saved: <URL>" wiki/`), replace each such marker with `(see [[this-source-page]])` and re-check that claim against the clip; correct the claim if the clip differs.
 5. Update `wiki/index.md` (see **Index entries** below) and append to `wiki/log.md`, listing every raw file path ingested and every page created or updated.
 6. Report: pages created, pages updated, any tensions found.
 
@@ -39,7 +40,7 @@ If the answer is worth keeping, offer to save it as a `synthesis/` page. If the 
 - If `search.sh` says FTS5 or python3 is missing, it falls back to ripgrep; tell the user to run `scripts/check-tools.sh`. Never install software yourself.
 
 ## 3. Lint (on request, or weekly)
-Check for: broken wikilinks, orphan pages (no inbound links), pages missing from `wiki/index.md` or listed without a description, index flags out of sync with page tags, pages missing frontmatter, source pages without a valid `reliability:` (or, for `opinion`/`unverified`, without a **Claimed vs verified** section), stale `updated` dates on time-sensitive facts (rules, prices, versions), duplicated concepts, raw files never ingested. Fix what's safe; list the rest.
+Check for: broken wikilinks, orphan pages (no inbound links), pages missing from `wiki/index.md` or listed without a description, index flags out of sync with page tags, pages missing frontmatter, source pages without a valid `reliability:` (or, for `opinion`/`unverified`, without a **Claimed vs verified** section), stale `updated` dates on time-sensitive facts (rules, prices, versions), duplicated concepts, raw files never ingested. Also list every claim still marked `(external, not saved: <URL>)` (`scripts/check-vault.sh` prints them, and says which URLs already have a clip in `raw/`); these are not errors, but they are the to-do list for what to clip next. Fix what's safe; list the rest.
 
 ### Organising growth (part of Lint)
 When any `wiki/` folder (`concepts/`, `entities/`, `sources/`) holds more than about 30 pages, **propose** topic subfolders instead of moving anything (for example `concepts/topic-a/`, `concepts/topic-b/`), using the pages' `tags:` as the guide.

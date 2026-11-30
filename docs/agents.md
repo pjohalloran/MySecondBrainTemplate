@@ -30,12 +30,14 @@ Any text after the name is extra instructions for that run (for example `/ingest
 - Commit locally as the last step of a skill you invoked; never push unless you ask.
 
 ## Scheduled ingest (optional, one machine only)
-`scripts/nightly-ingest.sh` is a headless version of ingest for a scheduler. It pulls, finds `raw/` files not yet listed in a source page's `raw:` frontmatter, asks the agent to ingest them, then commits and pushes **only if** all safety checks pass: no `raw/` file changed, nothing outside `wiki/` was touched, and `./scripts/check-vault.sh` is green. If a check fails it leaves the edits uncommitted for you to inspect, and later runs skip until you commit or discard them.
+`scripts/nightly-ingest.sh` is a headless version of ingest for a scheduler. It **never touches your live vault folder**, so it cannot collide with Obsidian or Obsidian Git. It keeps a throwaway clone of `origin` in a cache folder (macOS: `~/Library/Caches/second-brain-ingest/<vault>/work`), resets it to the latest `origin` on every run, finds `raw/` files on origin that no source page lists in `raw:` yet, and has the agent ingest them there. The agent may only write under `wiki/` (Claude: enforced by its tool rules; Codex: anything else it changes is thrown away), with a turn limit (`MAX_TURNS`, 60) and a time limit (`AGENT_TIMEOUT`, 1800 s). It then commits, rebases onto origin and pushes **only if** the safety checks pass: no `raw/` file changed, nothing but `wiki/` changed, and `scripts/check-vault.sh` is green. If a push is rejected it retries once; otherwise it stops and the next run starts clean from origin. Obsidian Git pulls the result into your vault, so it must be set to pull (auto pull interval, or commit-and-sync).
+
+Only clips already pushed by Obsidian Git are ingested; a clip you saved a minute ago is picked up on the next run. Failures are reported plainly in the log: an SSH sign-in problem is logged as an authentication failure (exit 1), a missing network as "no network" (exit 0, retried next run).
 
 Try it by hand first, so your agent is logged in and any macOS prompts are approved:
 ```bash
-DRY_RUN=1 ./scripts/nightly-ingest.sh            # shows what it would ingest; changes nothing
-NO_PUSH=1 ./scripts/nightly-ingest.sh            # real ingest, commit locally, no push
+DRY_RUN=1 ./scripts/nightly-ingest.sh            # updates the throwaway clone and lists what it would ingest; no agent, no commit, no push
+NO_PUSH=1 ./scripts/nightly-ingest.sh            # real ingest and commit in the throwaway clone only; nothing pushed (inspect it; the next run discards it)
 AGENT=codex NO_PUSH=1 ./scripts/nightly-ingest.sh
 ```
 
@@ -52,7 +54,8 @@ tail -f ~/Library/Logs/$NAME-ingest.log
 ```
 - To change the time or the agent, edit `Hour`/`Minute` or `AGENT` in the installed plist, then `launchctl bootout gui/$(id -u)/local.$NAME.ingest` and bootstrap again.
 - Check `which claude codex git` matches the plist's `PATH`.
-- Pushing needs your SSH key without a prompt (`AddKeysToAgent yes` and `UseKeychain yes` in `~/.ssh/config`).
+- Cloning and pushing need your SSH key without a prompt (`AddKeysToAgent yes` and `UseKeychain yes` in `~/.ssh/config`). The script runs ssh in non-interactive mode, so a missing key shows as an authentication failure in the log instead of hanging.
+- The throwaway clone is disposable: delete the `second-brain-ingest` cache folder any time and it is recreated.
 - Remove: `launchctl bootout gui/$(id -u)/local.$NAME.ingest && rm "$PLIST"`.
 - Enable it on one machine only, so two machines don't race each other.
 

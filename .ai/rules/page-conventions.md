@@ -17,6 +17,7 @@
   - `needs-local-context`: the source assumes another jurisdiction than the owner's (see `.ai/rules/owner.md`) and the local equivalent isn't on the page yet.
 - Then: `# Title`, a one-paragraph **Summary**, then body sections.
 - Every factual claim should trace to a source page. Use `(see [[source-x]])` inline for anything non-obvious.
+- A claim that rests on an external web page that is **not saved in `raw/`** (looked at, never clipped) must say so inline, right after the claim: `(external, not saved: <URL>)`. Use it in prose and in **Claimed vs verified** cells alike, never list such a page in `sources:`, and never present the claim as verified without the marker. The marker is not an error: `scripts/check-vault.sh` lists every one so the page can be clipped into `raw/` later. When a clip with that URL is ingested, the marker is replaced by `(see [[new-source-page]])`.
 - Write in your own words. Short quotes only (< 15 words), never long passages from sources.
 - End concept/entity pages with a `## Related` list of wikilinks.
 - Mark opinions/marketing clearly, e.g. "author's view".
