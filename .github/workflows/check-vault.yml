@@ -1,0 +1,21 @@
+# Runs scripts/check-vault.sh on every push and pull request.
+# It checks that raw/ was never edited, wikilinks resolve, frontmatter is complete
+# and every page is in wiki/index.md. Delete this file if you don't want it.
+name: Vault check
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the raw/ immutability check reads the whole history
+      - name: Check vault
+        run: bash scripts/check-vault.sh

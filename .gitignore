@@ -1,0 +1,19 @@
+# Obsidian: per-device UI state (commit the rest of .obsidian/ so settings and plugins travel)
+.obsidian/workspace.json
+.obsidian/workspace-mobile.json
+.obsidian/cache
+.trash/
+
+# Agent tool folders are local only; the real rules and skills live in .ai/
+# (symlinks are created by scripts/link-agents.sh)
+.claude/settings.local.json
+.claude/skills
+.agents/
+
+# Local search index (scripts/build-index.sh); a disposable cache, rebuilt from the markdown
+.search/
+
+# Logs / OS noise
+*.log
+.DS_Store
+Thumbs.db

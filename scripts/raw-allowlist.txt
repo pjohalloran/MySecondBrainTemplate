@@ -1,0 +1,4 @@
+# Commits allowed to modify, rename or delete files in raw/ (checked by scripts/check-vault.sh).
+# raw/ stays immutable: only add a line here for a deliberate, one-off change by the owner,
+# with the full commit hash, the date and the reason, and log it in wiki/log.md.
+# Format: <full commit hash>  <YYYY-MM-DD>  <reason>

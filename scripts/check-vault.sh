@@ -1,0 +1,151 @@
+#!/bin/bash
+# Run as ./scripts/check-vault.sh (or bash scripts/check-vault.sh), never with `source` or `.`:
+# sourcing runs its exit/set -e in your own shell and closes the Terminal window.
+(return 0 2>/dev/null) && { echo "Don't source this; run it as ./scripts/check-vault.sh" >&2; return 1; }
+# Light vault health check. Exits non-zero if any of these fail:
+#   1. raw/ immutability: no commit (or uncommitted change) modifies, deletes or renames a raw/ file
+#   2. every [[wikilink]] in wiki/ resolves to a file in the vault
+#   3. every wiki page has frontmatter with type, tags and updated (source pages also need raw:, whose files must exist,
+#      and a valid reliability: value)
+#   4. every page in wiki/{sources,concepts,entities,synthesis} has exactly one described line in wiki/index.md
+# Usage: scripts/check-vault.sh        (run from anywhere; needs git and python3)
+# Read-only: it never changes a file. Used by the scheduled ingest script and the GitHub Actions check.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+FAIL=0
+
+# --- 1. raw/ immutability -------------------------------------------------
+# Adding new raw files is fine; anything else (M/D/R/T) in history or the working tree is not.
+# raw/README.md is documentation, not a source, so it is exempt.
+# One-off, deliberate replacements by the owner are listed by full commit hash in
+# scripts/raw-allowlist.txt (with the reason, and a matching wiki/log.md entry). Those commits are skipped.
+ALLOW="scripts/raw-allowlist.txt"
+hist=""
+for c in $(git log --diff-filter=MDRT --format='%H' -- raw ':!raw/README.md' 2>/dev/null || true); do
+  if [[ -f "$ALLOW" ]] && grep -qE "^$c([[:space:]]|$)" "$ALLOW"; then continue; fi
+  hist="$hist$(git show --name-status --diff-filter=MDRT --format='commit %h %s' "$c" -- raw ':!raw/README.md')"$'\n'
+done
+if [[ -n "$hist" ]]; then
+  echo "FAIL raw/: these commits modify, delete or rename raw files:"; echo "$hist" | grep -v '^$' | sed 's/^/  /'; FAIL=1
+fi
+wt="$(git status --porcelain -- raw ':!raw/README.md' | grep -vE '^(\?\?|A)' || true)"
+if [[ -n "$wt" ]]; then
+  echo "FAIL raw/: uncommitted changes to existing raw files:"; echo "$wt" | sed 's/^/  /'; FAIL=1
+fi
+
+# --- 2-4. wiki checks (python3 ships with Xcode Command Line Tools on macOS) --
+python3 - <<'PY' || FAIL=1
+import os, re, sys
+
+ROOT = "."
+WIKI = "wiki"
+PAGE_DIRS = ("sources", "concepts", "entities", "synthesis")
+# Allowed source reliability values; definitions in .ai/rules/page-conventions.md ("Source reliability")
+RELIABILITY = ("primary", "fact-based-reporting", "analysis", "opinion", "unverified")
+problems = []
+
+def strip_code(text):
+    text = re.sub(r"```.*?```", "", text, flags=re.S)      # fenced blocks
+    return re.sub(r"`[^`\n]*`", "", text)                   # inline code
+
+def frontmatter(text):
+    if not text.startswith("---\n"):
+        return None
+    end = text.find("\n---", 4)
+    if end == -1:
+        return None
+    fm = {}
+    for line in text[4:end].splitlines():
+        m = re.match(r"^([A-Za-z_][\w-]*):\s*(.*)$", line)
+        if m:
+            fm[m.group(1)] = m.group(2).strip()
+    return fm
+
+# Every file name in the vault (Obsidian resolves links by file name, extension optional for .md)
+names = set()
+for d, dirs, files in os.walk(ROOT):
+    dirs[:] = [x for x in dirs if not x.startswith(".")]
+    for f in files:
+        names.add(f.lower())
+        if f.lower().endswith(".md"):
+            names.add(f[:-3].lower())
+
+pages = []
+for d, dirs, files in os.walk(WIKI):
+    for f in sorted(files):
+        if f.endswith(".md"):
+            pages.append(os.path.join(d, f))
+
+link_re = re.compile(r"\[\[([^\]\|#\^]*)(?:[#\^][^\]\|]*)?(?:\|[^\]]*)?\]\]")
+for p in pages:
+    text = open(p, encoding="utf-8").read()
+    # 2. links
+    for m in link_re.finditer(strip_code(text)):
+        target = m.group(1).strip()
+        if not target:
+            continue  # [[#heading]] link within the same page
+        base = target.split("/")[-1].lower()
+        if base not in names:
+            problems.append(f"broken link [[{target}]] in {p}")
+    # 3. frontmatter
+    rel = os.path.relpath(p, WIKI)
+    fm = frontmatter(text)
+    if fm is None:
+        problems.append(f"missing frontmatter: {p}")
+        continue
+    if rel in ("index.md", "log.md"):
+        continue
+    for key in ("type", "tags", "updated"):
+        if key not in fm:
+            problems.append(f"frontmatter missing '{key}': {p}")
+    if "updated" in fm and not re.match(r"^\d{4}-\d{2}-\d{2}$", fm["updated"]):
+        problems.append(f"frontmatter 'updated' is not YYYY-MM-DD: {p}")
+    if rel.startswith("sources" + os.sep):
+        rel_v = fm.get("reliability", "").strip("\"'")
+        if not rel_v:
+            problems.append(f"source page has no reliability: {p}")
+        elif rel_v not in RELIABILITY:
+            problems.append(f"reliability '{rel_v}' not one of {', '.join(RELIABILITY)}: {p}")
+        raws = re.findall(r'"([^"]+)"', fm.get("raw", ""))
+        if not raws:
+            problems.append(f"source page has no raw: list: {p}")
+        for r in raws:
+            if not os.path.isfile(r):
+                problems.append(f"raw: path does not exist: {r} (in {p})")
+    # flag tags written inline instead of in frontmatter (Obsidian ignores `#tag` in backticks)
+    for flag in ("time-sensitive", "needs-local-context"):
+        if f"`#{flag}`" in text:
+            problems.append(f"inline `#{flag}` should be in frontmatter tags: {p}")
+
+# 4. index
+index_path = os.path.join(WIKI, "index.md")
+index = open(index_path, encoding="utf-8").read() if os.path.isfile(index_path) else ""
+entries = {}
+for line in strip_code(index).splitlines():
+    m = re.match(r"^\s*-\s*\[\[([^\]\|#]+)(?:\|[^\]]*)?\]\]\s*(.*)$", line)
+    if m:
+        entries.setdefault(m.group(1).strip().lower(), []).append(m.group(2).strip())
+for p in pages:
+    rel = os.path.relpath(p, WIKI)
+    if rel.split(os.sep)[0] not in PAGE_DIRS:
+        continue
+    name = os.path.basename(p)[:-3].lower()
+    found = entries.get(name, [])
+    if not found:
+        problems.append(f"not in index.md: {p}")
+    elif len(found) > 1:
+        problems.append(f"listed {len(found)} times in index.md: {name}")
+    elif not re.match(r"^:\s*\S.{5,}", found[0]):
+        problems.append(f"index.md line has no description: [[{name}]]")
+
+if problems:
+    print("FAIL wiki:")
+    for x in problems:
+        print("  " + x)
+    sys.exit(1)
+print(f"ok wiki: {len(pages)} pages, links, frontmatter and index all good")
+PY
+
+if [[ "$FAIL" -ne 0 ]]; then echo "check-vault: FAILED"; exit 1; fi
+echo "check-vault: ok"

@@ -1,0 +1,49 @@
+# Operations
+
+## 1. Ingest (default when new files appear in `raw/`)
+1. Read the new raw file(s). A raw file is already ingested if its path appears in the `raw:` frontmatter of any `wiki/sources/` page (the log is a history, not the index of record).
+   - If a raw file has the same URL as an existing source page (hand-written stubs call it `url:`, Web Clipper output calls it `source:`), treat it as an **enrichment**: update that page, add the new path to its `raw:` list, and re-check its claims against the full text. Do not create a second source page.
+   - The Web Clipper always creates a new file; it never updates an earlier clip. Re-clipping an article is therefore an enrichment of the existing source page (match by URL), never a new page.
+   - If the owner deliberately renames or removes raw files, they record the commit in `scripts/raw-allowlist.txt` and `wiki/log.md`; update the affected `raw:` lists to the new paths. Never do this yourself.
+   - Clipper output may have authors as wikilinks or job titles. Fix this on the wiki page only (never edit `raw/`) and use the real author name.
+2. Create `wiki/sources/<slug>.md` from the template. Before creating any concept or entity page, `scripts/search.sh <key terms> --layer wiki` to find an existing page to merge into.
+3. For each concept/entity mentioned: update the existing page (merge, don't duplicate) or create a new one.
+4. Add backlinks both ways; update affected `synthesis/` pages if the new source changes their conclusions.
+5. Update `wiki/index.md` (see **Index entries** below) and append to `wiki/log.md`, listing every raw file path ingested and every page created or updated.
+6. Report: pages created, pages updated, any tensions found.
+
+### Index entries
+Every page in `wiki/` has exactly one line in `wiki/index.md`, in this format:
+```
+- [[page-name]]: One-line description. (status-flag, status-flag)
+```
+- The description is one sentence, roughly 8 to 20 words, saying what the page covers or concludes, written from the page's own Summary. A reader should be able to decide from it alone whether to open the page.
+- Sources: start with the author or outlet, then the topic. Note the jurisdiction where it matters.
+- Status flags in brackets mirror the page's frontmatter status tags (`time-sensitive`, `needs-local-context`). Omit the brackets if there are none.
+- Group under the type headings (`Synthesis`, `Sources`, `Concepts`, `Entities`), then under `###` topic subheadings (e.g. Topic A, Topic B). Add a new topic subheading when a page fits none of the existing ones. Keep entries alphabetical within a subheading.
+- On every ingest: add a line for each new page, and rewrite the line for each updated page if its scope, conclusion or flags changed. Bump the index's `updated:` date.
+
+## 2. Query
+Answer questions from the wiki first, citing pages. Look things up in this order (see **Search tools** below):
+1. Read `wiki/index.md`; it is short and names every page with a one-line description.
+2. Search the local index: `scripts/search.sh <words>` (ranked, wiki and raw), narrowing with `--layer wiki`, `--type concept`, `--reliability primary analysis` and so on. Weigh answers by source reliability and say when a point rests only on `opinion` or `unverified` sources. Use the structured commands (`tag`, `links`, `stale`, `sql`) for questions about the vault itself.
+3. Read the top wiki pages in full. Open `raw/` files only to verify or quote a specific claim.
+4. Use `rg` for exact strings (a figure, a name, a filename) or if `search.sh` reports the index is unavailable.
+
+If the answer is worth keeping, offer to save it as a `synthesis/` page. If the wiki lacks the answer, say so and suggest sources to clip.
+
+## Search tools
+- `scripts/search.sh` queries a local SQLite FTS5 index of `wiki/` and `raw/` (`.search/vault.db`, gitignored). It rebuilds the index itself whenever any file changed, so it is never stale; `scripts/build-index.sh` rebuilds it explicitly. Results are tab-separated (path, type, reliability, updated, score, snippet); lower scores rank better, and matched words in the snippet are marked «like this». Run `scripts/search.sh --help` for every command.
+- Tables for `scripts/search.sh sql "…"` (read-only): `docs(path, name, layer, type, title, tags, description, updated, url, raw_refs, reliability, mtime, size)`, `links(src, dst)` (wikilinks by page name), `docs_fts` (full text), `meta`. `tags` is space-padded, so match with `tags LIKE '% time-sensitive %'`.
+- `rg` (ripgrep) for exact text: `rg -n -i "some phrase" wiki/`, `rg -l -F "raw/…" wiki/sources/`.
+- If `search.sh` says FTS5 or python3 is missing, it falls back to ripgrep; tell the user to run `scripts/check-tools.sh`. Never install software yourself.
+
+## 3. Lint (on request, or weekly)
+Check for: broken wikilinks, orphan pages (no inbound links), pages missing from `wiki/index.md` or listed without a description, index flags out of sync with page tags, pages missing frontmatter, source pages without a valid `reliability:` (or, for `opinion`/`unverified`, without a **Claimed vs verified** section), stale `updated` dates on time-sensitive facts (rules, prices, versions), duplicated concepts, raw files never ingested. Fix what's safe; list the rest.
+
+### Organising growth (part of Lint)
+When any `wiki/` folder (`concepts/`, `entities/`, `sources/`) holds more than about 30 pages, **propose** topic subfolders instead of moving anything (for example `concepts/topic-a/`, `concepts/topic-b/`), using the pages' `tags:` as the guide.
+- Give the owner a table: current path -> proposed path, plus the proposed folder names. Wait for explicit approval before moving any file.
+- Obsidian links by filename, so `[[wikilinks]]` keep working after a move. Page names must stay unique across the whole vault.
+- After approved moves, update `wiki/index.md` and any explicit path references (including `raw:` frontmatter, which points at `raw/`, not `wiki/`, so should be unchanged; check anyway). Use `git mv` so history follows. Then run the broken-link check and log the move in `wiki/log.md`.
+- Never move anything in `raw/`.

@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Template for a per-user launchd job that runs scripts/nightly-ingest.sh daily at 09:00 and at login.
+  Not active until installed; see README.md, "Scheduled ingest". launchd does not expand ~ or $HOME,
+  so the install command fills in the placeholders:
+    __HOME__   your home folder
+    __VAULT__  the full path of this vault
+    __NAME__   a short name for the job, e.g. the vault's folder name (letters, digits, dots, dashes)
+  Nothing runs while the Mac is asleep (lid closed). If it was asleep at 09:00, launchd runs the
+  missed job once when it wakes; RunAtLoad also runs it at login/restart. To change the time,
+  edit Hour/Minute below and reload (see README).
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>local.__NAME__.ingest</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>__VAULT__/scripts/nightly-ingest.sh</string>
+  </array>
+
+  <key>WorkingDirectory</key>
+  <string>__VAULT__</string>
+
+  <key>EnvironmentVariables</key>
+  <dict>
+    <!-- Where claude/codex/git live. Check with: which claude codex git -->
+    <key>PATH</key>
+    <string>__HOME__/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <!-- claude or codex -->
+    <key>AGENT</key>
+    <string>claude</string>
+  </dict>
+
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>9</integer>
+    <key>Minute</key>
+    <integer>0</integer>
+  </dict>
+
+  <key>RunAtLoad</key>
+  <true/>
+  <key>ProcessType</key>
+  <string>Background</string>
+
+  <key>StandardOutPath</key>
+  <string>__HOME__/Library/Logs/__NAME__-ingest.log</string>
+  <key>StandardErrorPath</key>
+  <string>__HOME__/Library/Logs/__NAME__-ingest.log</string>
+</dict>
+</plist>
