@@ -2,6 +2,8 @@
 
 An empty personal knowledge base in the style of Karpathy's **LLM Wiki**. You clip sources into `raw/`, an AI coding agent (Claude Code or Codex) reads them and writes and maintains a linked wiki in `wiki/`, Obsidian is the viewer, and git is the sync and history.
 
+This template contains the workflows, structure, AI rules, skills and scripts only. It holds no notes: `raw/` and `wiki/` start empty.
+
 - `raw/`: sources you clip (immutable once committed)
 - `wiki/`: pages the agent writes and maintains. Start at `wiki/index.md`.
 - `.ai/`: the agent-neutral rules (`.ai/rules/`) and skills (`.ai/skills/`). `AGENTS.md` and `CLAUDE.md` are short pointers to it.
