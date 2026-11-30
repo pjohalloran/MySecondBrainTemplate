@@ -17,7 +17,7 @@
 # Defaults: 09:00, agent claude. The job also runs once when it is loaded and at every login.
 set -euo pipefail
 
-usage() { sed -n '5,17p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '/^# Install, remove or check/,/^# Defaults:/p' "$0" | sed 's/^# \{0,1\}//'; }
 die() { echo "ERROR: $*" >&2; exit 2; }
 
 CMD="${1:-}"; [[ $# -gt 0 ]] && shift

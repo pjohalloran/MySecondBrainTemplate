@@ -1,0 +1,3 @@
+# log.md is append-only, and the scheduled ingest and interactive ingests both append to it: keep both sides' lines
+# instead of leaving conflict markers in the file. (index.md conflicts are caught by scripts/check-vault.sh.)
+wiki/log.md merge=union

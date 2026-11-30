@@ -9,10 +9,13 @@
   sources: ["[[source-page-name]]"]   # wiki/sources pages this draws on
   raw: ["raw/file-name.md"]           # source pages only: the raw file(s) this page summarises
   reliability: analysis               # source pages only, required: see "Source reliability" below
+  verified_on: YYYY-MM-DD             # optional, time-sensitive pages: when the facts were last checked against a source
+  review_by: YYYY-MM-DD               # optional, time-sensitive pages: re-check by this date (a deadline, or when a rate may change)
   updated: YYYY-MM-DD
   ---
   ```
 - Status flags are real Obsidian tags, so they must live in frontmatter `tags:` (e.g. `tags: [topic-a, time-sensitive]`, `tags: [topic-b, needs-local-context]`). Don't write them as inline `#tag` in backticks, because Obsidian ignores those. Remove a flag once resolved.
+- Pages tagged `time-sensitive` should carry `review_by` (a deadline or the next date a figure may change) and `verified_on` (set only when you actually re-checked the facts; `updated` changes on any edit, even a typo, so it can't say that). `scripts/search.sh due` and `stale` use them, and `/daily` reports what is due.
   - `time-sensitive`: rules, prices, versions or dates that will go out of date.
   - `needs-local-context`: the source assumes another jurisdiction than the owner's (see `.ai/rules/owner.md`) and the local equivalent isn't on the page yet.
 - Then: `# Title`, a one-paragraph **Summary**, then body sections.
@@ -26,7 +29,7 @@
 ### Source page template
 ```
 # <Article title>
-**Author / outlet:** … · **Date:** … · **URL:** … · **Raw file:** `raw/…` (also in frontmatter `raw:`)
+**Author / outlet:** … · **Date:** … · **URL:** … · **Raw file:** see frontmatter `raw:` (the only place raw paths are listed)
 
 **Reliability:** <value>. <One line on why: who wrote it, what it rests on.>
 ## Summary

@@ -6,9 +6,12 @@
 #   1. raw/ immutability: no commit (or uncommitted change) modifies, deletes or renames a raw/ file
 #   2. every [[wikilink]] in wiki/ resolves to a file in the vault
 #   3. every wiki page has frontmatter with type, tags and updated (source pages also need raw:, whose files must exist,
-#      and a valid reliability: value)
+#      a valid reliability:, and a "Claimed vs verified" section when it is opinion or unverified); review_by and
+#      verified_on, when present, must be YYYY-MM-DD; page names are unique across wiki/
 #   4. every page in wiki/{sources,concepts,entities,synthesis} has exactly one described line in wiki/index.md
-# It also LISTS (never fails on) claims marked `(external, not saved: <URL>)`, i.e. resting on a web page not saved in raw/.
+# It also LISTS (never fails on) raw/ files no source page lists yet (`scripts/search.sh pending`), and claims marked
+# `(external, not saved: <URL>)`, i.e. resting on a web page not saved in raw/ (empty clips first: re-clip those).
+# Settings (the status tags) come from scripts/vault.conf.
 # Usage: scripts/check-vault.sh        (run from anywhere; needs git and python3)
 # Read-only: it never changes a file. Used by the scheduled ingest script and the GitHub Actions check.
 set -euo pipefail
@@ -39,12 +42,27 @@ fi
 python3 - <<'PY' || FAIL=1
 import os, re, sys
 
+sys.dont_write_bytecode = True    # importing must not leave scripts/lib/__pycache__ in the vault
+sys.path.insert(0, os.path.join("scripts", "lib"))
+import vault_index as vi          # shared frontmatter parser and the "pending raw files" definition
+
 ROOT = "."
 WIKI = "wiki"
 PAGE_DIRS = ("sources", "concepts", "entities", "synthesis")
 # Allowed source reliability values; definitions in .ai/rules/page-conventions.md ("Source reliability")
 RELIABILITY = ("primary", "fact-based-reporting", "analysis", "opinion", "unverified")
 problems = []
+
+def conf(key, default=""):
+    try:
+        for line in open(os.path.join("scripts", "vault.conf"), encoding="utf-8"):
+            m = re.match(r"^\s*" + key + r"\s*=\s*(.*?)\s*$", line)
+            if m:
+                return m.group(1)
+    except OSError:
+        pass
+    return default
+STATUS_TAGS = conf("STATUS_TAGS", "time-sensitive").split()
 
 def strip_code(text):
     text = re.sub(r"```.*?```", "", text, flags=re.S)      # fenced blocks
@@ -78,6 +96,14 @@ for d, dirs, files in os.walk(WIKI):
         if f.endswith(".md"):
             pages.append(os.path.join(d, f))
 
+# Page names must be unique (Obsidian links by file name; subfolders would hide a clash)
+seen_names = {}
+for p in pages:
+    seen_names.setdefault(os.path.basename(p).lower(), []).append(p)
+for n, ps in sorted(seen_names.items()):
+    if len(ps) > 1:
+        problems.append("duplicate page name %s: %s" % (n, ", ".join(ps)))
+
 link_re = re.compile(r"\[\[([^\]\|#\^]*)(?:[#\^][^\]\|]*)?(?:\|[^\]]*)?\]\]")
 for p in pages:
     text = open(p, encoding="utf-8").read()
@@ -100,22 +126,25 @@ for p in pages:
     for key in ("type", "tags", "updated"):
         if key not in fm:
             problems.append(f"frontmatter missing '{key}': {p}")
-    if "updated" in fm and not re.match(r"^\d{4}-\d{2}-\d{2}$", fm["updated"]):
-        problems.append(f"frontmatter 'updated' is not YYYY-MM-DD: {p}")
+    for key in ("updated", "review_by", "verified_on"):
+        if key in fm and not re.match(r"^\d{4}-\d{2}-\d{2}$", fm[key].strip("\"'")):
+            problems.append(f"frontmatter '{key}' is not YYYY-MM-DD: {p}")
     if rel.startswith("sources" + os.sep):
         rel_v = fm.get("reliability", "").strip("\"'")
         if not rel_v:
             problems.append(f"source page has no reliability: {p}")
         elif rel_v not in RELIABILITY:
             problems.append(f"reliability '{rel_v}' not one of {', '.join(RELIABILITY)}: {p}")
-        raws = re.findall(r'"([^"]+)"', fm.get("raw", ""))
+        raws = vi.as_list(vi.parse_frontmatter(text)[0].get("raw"))
+        if rel_v in ("opinion", "unverified") and not re.search(r"^#+\s*Claimed vs verified", text, re.M | re.I):
+            problems.append(f"{rel_v} source has no 'Claimed vs verified' section: {p}")
         if not raws:
             problems.append(f"source page has no raw: list: {p}")
         for r in raws:
             if not os.path.isfile(r):
                 problems.append(f"raw: path does not exist: {r} (in {p})")
     # flag tags written inline instead of in frontmatter (Obsidian ignores `#tag` in backticks)
-    for flag in ("time-sensitive", "needs-local-context"):
+    for flag in STATUS_TAGS:
         if f"`#{flag}`" in text:
             problems.append(f"inline `#{flag}` should be in frontmatter tags: {p}")
 
@@ -165,7 +194,10 @@ if ext:
                     clips[u] = (os.path.join(d, f), len(body.strip()) < 100)
     n = sum(len(v) for v in ext.values())
     print(f"note external: {n} claim(s) rest on {len(ext)} page(s) not saved in raw/ (clip them to upgrade; not an error):")
-    for u in sorted(ext):
+    def empty_first(u):
+        c = clips.get(norm_url(u))
+        return (0 if (c and c[1]) else 1 if c else 2, u)     # empty clip, full clip (re-ingest), not clipped
+    for u in sorted(ext, key=empty_first):
         where = ", ".join(sorted(set(ext[u])))
         print(f"  {u}  x{len(ext[u])}  in {where}")
         c = clips.get(norm_url(u))
@@ -173,6 +205,13 @@ if ext:
             print(f"    -> clipped as {c[0]}, but the clip has no page text: re-clip it")
         elif c:
             print(f"    -> already clipped as {c[0]}: run ingest to replace the marker(s) with a link")
+
+# 6. raw/ files no source page lists yet (information only; ingest them)
+queue = vi.pending_raw()
+if queue:
+    print(f"note pending: {len(queue)} raw file(s) not listed in any source page's raw: (run ingest):")
+    for q in queue:
+        print("  " + q)
 
 if problems:
     print("FAIL wiki:")

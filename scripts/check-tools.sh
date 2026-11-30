@@ -36,4 +36,9 @@ if have sqlite3; then
 else
   warn "sqlite3 CLI not found. macOS ships it at /usr/bin/sqlite3, so check your PATH; it's only needed for ad-hoc SQL (scripts/search.sh sql works without it)"
 fi
+# Needed only for some jobs: warn, never fail
+if have rsync; then pass "rsync (template repo sync)"; else warn "rsync missing: only needed by scripts/update-template.sh ($(brew_hint rsync))"; fi
+if have ssh; then pass "ssh (git remote and the scheduled ingest)"; else warn "ssh not found: needed to sync with an ssh remote"; fi
+if have claude; then pass "claude CLI ($(command -v claude))"; else warn "claude CLI not found on PATH: needed for AGENT=claude in the scheduled ingest"; fi
+if have codex; then pass "codex CLI ($(command -v codex))"; else warn "codex CLI not found on PATH: needed only for AGENT=codex"; fi
 exit $ok

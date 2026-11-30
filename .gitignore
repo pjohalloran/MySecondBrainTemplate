@@ -13,6 +13,10 @@
 # Local search index (scripts/build-index.sh); a disposable cache, rebuilt from the markdown
 .search/
 
+# Python bytecode
+__pycache__/
+*.pyc
+
 # Logs / OS noise
 *.log
 .DS_Store

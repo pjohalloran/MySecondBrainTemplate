@@ -10,7 +10,7 @@ import argparse, os, re, sqlite3, subprocess, sys, time
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 DB = os.environ.get("VAULT_INDEX_DB") or os.path.join(ROOT, ".search", "vault.db")
 LAYERS = ("wiki", "raw")
-SCHEMA_VERSION = "2"
+SCHEMA_VERSION = "3"
 
 SCHEMA = """
 CREATE TABLE docs(
@@ -25,6 +25,8 @@ CREATE TABLE docs(
   url TEXT,                   -- frontmatter url or source
   raw_refs TEXT,              -- source pages: their raw: list, one path per line
   reliability TEXT,           -- source pages: primary | fact-based-reporting | analysis | opinion | unverified
+  review_by TEXT,             -- frontmatter review_by (YYYY-MM-DD): when a time-sensitive fact must be re-checked
+  verified_on TEXT,           -- frontmatter verified_on (YYYY-MM-DD): when its facts were last checked against a source
   mtime REAL, size INTEGER);
 CREATE TABLE links(src TEXT, dst TEXT);          -- [[wikilinks]] between files, by name
 CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT);
@@ -100,6 +102,33 @@ def iter_files():
                     yield layer, os.path.join(d, f)
 
 
+def listed_raw_paths():
+    """Every path listed in the raw: frontmatter of the wiki/sources pages (block or inline lists)."""
+    listed = set()
+    base = os.path.join(ROOT, "wiki", "sources")
+    for d, _dirs, files in os.walk(base):
+        for f in files:
+            if f.endswith(".md"):
+                fm, _ = parse_frontmatter(open(os.path.join(d, f), encoding="utf-8", errors="replace").read())
+                listed.update(as_list(fm.get("raw")))
+    return listed
+
+
+def pending_raw():
+    """Sorted raw/ files (any type except README.md and hidden files) that no source page lists."""
+    listed = listed_raw_paths()
+    out = []
+    for d, dirs, files in os.walk(os.path.join(ROOT, "raw")):
+        dirs[:] = [x for x in dirs if not x.startswith(".")]
+        for f in files:
+            if f.startswith(".") or (f == "README.md" and d == os.path.join(ROOT, "raw")):
+                continue
+            rel = os.path.relpath(os.path.join(d, f), ROOT)
+            if rel not in listed:
+                out.append(rel)
+    return sorted(out)
+
+
 def build(quiet=False):
     check_fts5()
     os.makedirs(os.path.dirname(DB), exist_ok=True)
@@ -129,9 +158,10 @@ def build(quiet=False):
         url = fm.get("url") or fm.get("source") or ""
         raw_refs = "\n".join(as_list(fm.get("raw")))
         st = os.stat(full)
-        con.execute("INSERT INTO docs VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        con.execute("INSERT INTO docs VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     (rel, name, layer, fm.get("type", "raw" if layer == "raw" else ""), title,
-                     " %s " % tags if tags else "", desc, str(updated), url, raw_refs, fm.get("reliability", ""), st.st_mtime, st.st_size))
+                     " %s " % tags if tags else "", desc, str(updated), url, raw_refs, fm.get("reliability", ""),
+                     str(fm.get("review_by", "")), str(fm.get("verified_on", "")), st.st_mtime, st.st_size))
         con.execute("INSERT INTO docs_fts(path, title, tags, description, body) VALUES (?,?,?,?,?)",
                     (rel, title, tags, desc, body))
         for m in LINK_RE.finditer(text):
@@ -222,12 +252,34 @@ def cmd_search(a):
 
 
 def cmd_stale(a):
+    """Pages with a status tag not verified for N days. Uses verified_on when a page has it, else updated
+    (any edit, even a typo fix, bumps updated, so verified_on is the honest date)."""
     con = connect()
     rows = con.execute(
-        "SELECT path, updated, CAST(julianday('now') - julianday(updated) AS INT) AS days_old FROM docs "
-        "WHERE layer='wiki' AND tags LIKE ? AND (updated = '' OR julianday(updated) < julianday('now', ?)) "
-        "ORDER BY updated", ("%% %s %%" % a.tag, "-%d days" % a.days)).fetchall()
-    print_rows(rows, ["path", "updated", "days_old"])
+        "SELECT path, CASE WHEN verified_on != '' THEN verified_on ELSE updated END AS checked, "
+        "CASE WHEN verified_on != '' THEN 'verified_on' ELSE 'updated' END AS basis, "
+        "CAST(julianday('now') - julianday(CASE WHEN verified_on != '' THEN verified_on ELSE updated END) AS INT) AS days_old "
+        "FROM docs WHERE layer='wiki' AND tags LIKE ? "
+        "AND (checked = '' OR julianday(checked) < julianday('now', ?)) ORDER BY checked",
+        ("%% %s %%" % a.tag, "-%d days" % a.days)).fetchall()
+    print_rows(rows, ["path", "checked", "basis", "days_old"])
+
+
+def cmd_due(a):
+    """Pages whose review_by date is within N days (or already past). Overdue first."""
+    con = connect()
+    rows = con.execute(
+        "SELECT path, review_by, CAST(julianday(review_by) - julianday('now') AS INT) + 1 AS days_left, description FROM docs "
+        "WHERE layer='wiki' AND review_by != '' AND julianday(review_by) <= julianday('now', ?) ORDER BY review_by",
+        ("+%d days" % a.days,)).fetchall()
+    print_rows(rows, ["path", "review_by", "days_left", "description"])
+
+
+def cmd_pending(a):
+    """Files in raw/ that no wiki/sources page lists in its raw: frontmatter. Needs no SQLite: just reads the pages.
+    The single definition of "not ingested yet", used by ingest, the scheduled job and check-vault."""
+    for p in pending_raw():
+        print(p)
 
 
 def cmd_reliability(a):
@@ -291,9 +343,13 @@ def main():
                    help="only sources with these reliability values, e.g. --reliability primary analysis")
     s.add_argument("--fts", action="store_true", help="pass the query through as FTS5 syntax")
     s.set_defaults(fn=cmd_search)
-    s = sub.add_parser("stale", help="wiki pages with a status tag whose updated date is older than N days")
+    s = sub.add_parser("stale", help="wiki pages with a status tag not verified for N days (verified_on, else updated)")
     s.add_argument("days", nargs="?", type=int, default=90)
     s.add_argument("--tag", default="time-sensitive"); s.set_defaults(fn=cmd_stale)
+    s = sub.add_parser("due", help="pages whose review_by date is within N days (default 14), overdue first")
+    s.add_argument("days", nargs="?", type=int, default=14); s.set_defaults(fn=cmd_due)
+    s = sub.add_parser("pending", help="raw/ files no source page lists in raw: yet (the ingest queue)")
+    s.set_defaults(fn=cmd_pending)
     s = sub.add_parser("reliability", help="source pages grouped by reliability")
     s.set_defaults(fn=cmd_reliability)
     s = sub.add_parser("tag", help="files carrying a frontmatter tag"); s.add_argument("tag"); s.set_defaults(fn=cmd_tag)

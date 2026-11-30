@@ -49,7 +49,8 @@ On Linux, install `git`, `python3` and `ripgrep` with your package manager. `./s
 ## Guides
 - [docs/usage.md](docs/usage.md): the daily and weekly workflow, search, reliability labels, how `raw/` stays immutable, how re-clips work, how the wiki is organised as it grows.
 - [docs/web-clipper.md](docs/web-clipper.md): install, import the template, and every setting.
-- [docs/agents.md](docs/agents.md): how Claude Code and Codex find the rules and skills, the triggers, and the optional scheduled ingest.
+- [docs/agents.md](docs/agents.md): how Claude Code and Codex find the rules and skills, and the triggers.
+- [docs/scheduled-ingest.md](docs/scheduled-ingest.md): the optional headless ingest and its launchd schedule.
 - [docs/customising.md](docs/customising.md): adapting the rules to another country, domain or language.
 - [CONTRIBUTING.md](CONTRIBUTING.md): changing the template itself.
 
@@ -60,7 +61,7 @@ wiki/                agent-written pages: index.md, log.md, sources/, concepts/,
 .ai/rules/           the rules agents follow (overview, page conventions, operations, git and safety, your owner.md)
 .ai/skills/          ingest, ask, daily, weekly
 AGENTS.md, CLAUDE.md short pointers to .ai/ for Codex and Claude Code
-scripts/             check-vault, search, build-index, check-tools, nightly-ingest, schedule (launchd install/uninstall), link-agents, launchd/, lib/ (search index, timeout helper)
+scripts/             check-vault, search, build-index, check-tools, nightly-ingest, schedule (launchd install/uninstall), link-agents, lock-raw, vault.conf, launchd/, lib/ (search index, timeout helper)
 docs/                guides and the Web Clipper template
 .obsidian/           shared Obsidian settings (no per-device state)
 .github/workflows/   runs the vault check on every push and pull request

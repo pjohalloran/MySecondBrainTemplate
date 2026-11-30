@@ -7,7 +7,9 @@
 #   scripts/search.sh search "note taking" --layer wiki -n 5
 #   scripts/search.sh search memory --reliability primary analysis
 #   scripts/search.sh reliability                   source pages grouped by reliability
-#   scripts/search.sh stale 90                      time-sensitive pages not updated in 90+ days
+#   scripts/search.sh stale 90                      time-sensitive pages not verified for 90+ days (verified_on, else updated)
+#   scripts/search.sh due 14                        pages whose review_by date is within 14 days (or past)
+#   scripts/search.sh pending                       raw/ files no source page lists yet (the ingest queue)
 #   scripts/search.sh tag needs-local-context
 #   scripts/search.sh links example-concept         backlinks
 #   scripts/search.sh orphans
@@ -32,7 +34,7 @@ if ! command -v python3 >/dev/null 2>&1; then fallback_rg "$@"; exit $?; fi
 python3 scripts/lib/vault_index.py "$@"
 rc=$?
 case "${1:-}" in
-  stale|reliability|tag|links|orphans|sql|status|build|-h|--help|"") exit $rc ;;
+  stale|due|pending|reliability|tag|links|orphans|sql|status|build|-h|--help|"") exit $rc ;;
 esac
 # 3 = SQLite FTS5 unavailable: fall back to ripgrep for plain searches
 if [[ $rc -eq 3 ]]; then

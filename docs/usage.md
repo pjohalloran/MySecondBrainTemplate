@@ -14,15 +14,15 @@ Run your agent in the vault folder and type `/ingest` (Codex: `$ingest`), or jus
 2. creates or updates concept and entity pages (it searches for an existing page first and merges, so you don't get duplicates);
 3. adds backlinks both ways and updates any synthesis pages the new source affects;
 4. adds a described line to `wiki/index.md` and appends to `wiki/log.md`;
-5. runs `./scripts/check-vault.sh`, rebuilds the search index and commits locally.
+5. runs `./scripts/search.sh pending` again (the files must be gone from the queue) and `./scripts/check-vault.sh`, and leaves the edits for Obsidian Git (or you) to commit.
 
-A raw file counts as ingested once its path is listed in the `raw:` frontmatter of a source page. Nothing is pushed unless you ask (or the optional scheduled job does it, see [agents.md](agents.md)).
+A raw file counts as ingested once its path is listed in the `raw:` frontmatter of a source page; `./scripts/search.sh pending` lists the ones that aren't. Nothing is committed or pushed unless you ask (or Obsidian Git or the optional scheduled job does it, see [scheduled-ingest.md](scheduled-ingest.md)).
 
 ## Ask
 `/ask what do I know about <topic>?` answers from the wiki first, citing pages as wikilinks, and says plainly where the wiki has no answer. The agent reads `wiki/index.md`, then searches, then reads the best pages, and opens `raw/` only to verify a claim. It offers to save a worthwhile answer as a page in `wiki/synthesis/`.
 
 ## Daily and weekly
-- `/daily`: pulls, ingests anything new, and gives a short brief: what was added, one connection between something new and something older, and any time-sensitive page not updated for 90+ days.
+- `/daily`: ingests anything new and gives a short brief: what was added, one connection between something new and something older, what is due (pages whose `review_by` date is near or past, time-sensitive pages not verified for 90+ days) and the capture queue (claims waiting for a clip).
 - `/weekly`: runs the lint pass (broken links, orphans, missing index lines, stale pages, never-ingested raw files), summarises the week's themes, tensions and open questions, suggests up to three sources worth clipping next, and proposes subfolders if a folder has grown large.
 
 ## Search
