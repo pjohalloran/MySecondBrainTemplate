@@ -47,7 +47,6 @@ esac
 if ! command -v "$AGENT" >/dev/null 2>&1; then
   log "ERROR '$AGENT' not found on PATH ($PATH). Add its folder to PATH in the launchd plist."; exit 2
 fi
-command -v perl >/dev/null 2>&1 || { log "ERROR perl not found (used for the agent time limit)"; exit 2; }
 command -v python3 >/dev/null 2>&1 || { log "ERROR python3 not found (needed by scripts/check-vault.sh)"; exit 2; }
 
 ORIGIN="${INGEST_ORIGIN:-$(command git -C "$VAULT" config --get remote.origin.url || true)}"
@@ -177,14 +176,14 @@ run_agent() {
     claude)
       # No acceptEdits: with only these rules allowed, anything else (an edit outside wiki/, other shell commands, the web)
       # is denied automatically in headless mode.
-      perl -e 'alarm shift; exec @ARGV' "$AGENT_TIMEOUT" \
+      python3 "$VAULT/scripts/lib/run_with_timeout.py" "$AGENT_TIMEOUT" \
         claude -p "$PROMPT" --max-turns "$MAX_TURNS" \
         --allowedTools "Read" "Glob" "Grep" "Edit(wiki/**)" "Write(wiki/**)" \
           "Bash(scripts/search.sh:*)" "Bash(./scripts/search.sh:*)" "Bash(scripts/check-vault.sh)" "Bash(./scripts/check-vault.sh)" ;;
     codex)
       # Headless Codex: workspace-write sandbox (edits only inside the clone, no network) and approval_policy "never"
       # so it never waits for a prompt. It cannot be limited to wiki/, so anything else it changes is discarded below.
-      perl -e 'alarm shift; exec @ARGV' "$AGENT_TIMEOUT" \
+      python3 "$VAULT/scripts/lib/run_with_timeout.py" "$AGENT_TIMEOUT" \
         codex exec --cd "$WORK" --sandbox workspace-write -c 'approval_policy="never"' "$PROMPT" ;;
   esac
 }

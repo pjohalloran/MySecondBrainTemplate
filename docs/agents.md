@@ -34,6 +34,20 @@ Any text after the name is extra instructions for that run (for example `/ingest
 
 Only clips already pushed by Obsidian Git are ingested; a clip you saved a minute ago is picked up on the next run. Failures are reported plainly in the log: an SSH sign-in problem is logged as an authentication failure (exit 1), a missing network as "no network" (exit 0, retried next run).
 
+Options (environment variables; combine as you like):
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `AGENT` | `claude` | `claude` or `codex` |
+| `DRY_RUN=1` | off | update the throwaway clone and list what would be ingested; no agent, no commit, no push |
+| `NO_PUSH=1` | off | ingest and commit in the throwaway clone only |
+| `MAX_TURNS` | `60` | Claude only: stop after this many agent turns |
+| `AGENT_TIMEOUT` | `1800` | stop the agent after this many seconds |
+| `INGEST_STATE_DIR` | macOS `~/Library/Caches/second-brain-ingest/<vault>`, elsewhere `~/.cache/second-brain-ingest/<vault>` | where the throwaway clone and lock live |
+| `INGEST_ORIGIN`, `BRANCH` | this vault's `origin` and current branch | remote URL and branch to ingest from |
+
+Needs `git`, `python3` and the agent CLI on `PATH`. Exit codes: `0` done, nothing to do, or no network; `1` stopped for safety or a failure (see the log; nothing was pushed); `2` setup problem (unknown agent, missing tool, no `origin`).
+
 Try it by hand first, so your agent is logged in and any macOS prompts are approved:
 ```bash
 DRY_RUN=1 ./scripts/nightly-ingest.sh            # updates the throwaway clone and lists what it would ingest; no agent, no commit, no push

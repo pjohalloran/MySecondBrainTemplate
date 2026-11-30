@@ -24,7 +24,7 @@ you clip / drop a file ──▶ raw/            immutable sources
 | [Obsidian](https://obsidian.md) | viewing and browsing the wiki | download from the site |
 | Claude Code or Codex | the agent that maintains `wiki/` | see their own install docs |
 
-On Linux, install `git`, `python3` and `ripgrep` with your package manager. `./scripts/check-tools.sh` checks everything, including FTS5, and prints a fix for anything missing. Only if it reports FTS5 missing do you need `brew install sqlite`.
+On Linux, install `git`, `python3` and `ripgrep` with your package manager. `./scripts/check-tools.sh` checks everything, including FTS5, and prints a fix for anything missing (exit 0 if all required tools are present; missing recommended tools only warn). Only if it reports FTS5 missing do you need `brew install sqlite`.
 
 ## Getting started
 1. **Create your own copy.** On GitHub choose **Use this template → Create a new repository** and make it **private** (agents read everything in the vault, so keep it private). Or clone this repository and point `origin` at a private repository of your own. Then clone your copy to your machine.
@@ -60,14 +60,14 @@ wiki/                agent-written pages: index.md, log.md, sources/, concepts/,
 .ai/rules/           the rules agents follow (overview, page conventions, operations, git and safety, your owner.md)
 .ai/skills/          ingest, ask, daily, weekly
 AGENTS.md, CLAUDE.md short pointers to .ai/ for Codex and Claude Code
-scripts/             check-vault, search, build-index, check-tools, nightly-ingest, schedule (launchd install/uninstall), link-agents, launchd/
+scripts/             check-vault, search, build-index, check-tools, nightly-ingest, schedule (launchd install/uninstall), link-agents, launchd/, lib/ (search index, timeout helper)
 docs/                guides and the Web Clipper template
 .obsidian/           shared Obsidian settings (no per-device state)
 .github/workflows/   runs the vault check on every push and pull request
 ```
 
 ## Checks
-`./scripts/check-vault.sh` is read-only and fails if a `raw/` file was modified, deleted or renamed (`raw/README.md` is exempt), a `[[wikilink]]` in `wiki/` points nowhere, a page lacks frontmatter (`type`, `tags`, `updated`; source pages also `raw:` and `reliability:`), or a page has no described line in `wiki/index.md`. The ingest skill runs it before committing; run it yourself after hand edits. `.github/workflows/check-vault.yml` runs it on every push and pull request when the repository is on GitHub; delete that file if you don't want it.
+`./scripts/check-vault.sh` is read-only and fails if a `raw/` file was modified, deleted or renamed (`raw/README.md` is exempt), a `[[wikilink]]` in `wiki/` points nowhere, a page lacks frontmatter (`type`, `tags`, `updated`; source pages also `raw:` and `reliability:`), or a page has no described line in `wiki/index.md`. It also lists, without failing, any claim marked `(external, not saved: <URL>)`. Exit code 0 means clean. The ingest skill runs it before committing; run it yourself after hand edits. `.github/workflows/check-vault.yml` runs it on every push and pull request when the repository is on GitHub; delete that file if you don't want it.
 
 ## Running the scripts
 Run them from the vault folder as `./scripts/<name>.sh` (or `bash scripts/<name>.sh`). Never `source` them or start them with `.`: that runs their `exit` inside your own shell and closes the Terminal window, so they refuse to run that way.

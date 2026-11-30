@@ -39,6 +39,9 @@ A raw file counts as ingested once its path is listed in the `raw:` frontmatter 
 ./scripts/search.sh orphans                              # pages nothing links to
 ./scripts/search.sh sql "SELECT type, count(*) FROM docs GROUP BY type"
 ./scripts/search.sh status
+./scripts/search.sh search "query" --fts              # pass the query through as raw FTS5 syntax
+./scripts/search.sh stale 90 --tag <tag>             # use a tag other than time-sensitive
+./scripts/search.sh build                            # rebuild the index now (same as build-index.sh)
 ```
 Use `rg` (ripgrep) for exact strings; the search script falls back to it if FTS5 is unavailable.
 
