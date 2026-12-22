@@ -213,6 +213,20 @@ if queue:
     for q in queue:
         print("  " + q)
 
+# 8. File names that break iCloud or other sync (information only): : \ * " < > | control characters, a trailing dot
+#    or space, over 240 bytes. ? ( ) % @ are allowed. scripts/mirror-icloud.sh refuses to copy such files.
+risky = []
+for top in ("raw", "wiki", "inbox"):
+    for d, dirs, files in os.walk(top):
+        for n in dirs + files:
+            why = vi.bad_filename(n)
+            if why:
+                risky.append("%s  (%s)" % (os.path.join(d, n), why))
+if risky:
+    print(f"note filename: {len(risky)} name(s) that can break iCloud or sync (rename in wiki/; for raw/ ask the owner, it is immutable):")
+    for x in risky:
+        print("  " + x)
+
 if problems:
     print("FAIL wiki:")
     for x in problems:

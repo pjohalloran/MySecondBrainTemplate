@@ -41,6 +41,8 @@ The clipper has no `source` or `created` variable: they are the property **names
 
 **Note content:** `{{content}}`. The page converted to markdown; images stay as links to the original site rather than being downloaded, so clips stay small.
 
+**File names and iCloud.** If the vault is mirrored to iCloud for the phone (`scripts/mirror-icloud.sh`), the note name must avoid characters that break iCloud and sync tools: `: \ * " < > |`, control characters, a trailing dot or space, and names over 240 bytes. `? ( ) % @` and spaces are allowed (existing clips use them). The note name above already reduces a title to `a-z`, `0-9` and `-`, which is the safest choice, and the Safari clipper on iOS should use the same template. `./scripts/check-vault.sh` prints `note filename` for any risky name in `raw/`, `wiki/` or `inbox/`, and the mirror refuses to copy such files (it reports them). Rename a risky `wiki/` file; for `raw/`, ask the owner, because it is immutable.
+
 ## Clipping a page
 Open the page, click the extension, check the title, properties and content, and click **Add to Obsidian**. The note appears in `raw/`. To capture only part of a page, select the text first, or use the highlighter.
 

@@ -42,6 +42,26 @@ LINK_RE = re.compile(r"\[\[([^\]\|#\^]+)")
 NO_FTS5 = 3   # exit code scripts/search.sh treats as "fall back to ripgrep"
 
 
+BAD_NAME_CHARS = set(':\\*"<>|')   # break iCloud, Windows or sync tools; ? ( ) % @ & ' # and spaces are fine
+
+
+def bad_filename(name):
+    """Why a file or folder name (one path component) is risky for iCloud and other sync, or "" if it is fine.
+    Allowed on purpose: ? ( ) % @ and spaces inside a name, since clips already use them."""
+    bad = sorted({c for c in name if c in BAD_NAME_CHARS})
+    if bad:
+        return "contains " + " ".join(bad)
+    if any(ord(c) < 32 or ord(c) == 127 for c in name):
+        return "contains a control character"
+    if name.endswith((".", " ")):
+        return "ends with a dot or a space"
+    if name.startswith(" "):
+        return "starts with a space"
+    if len(name.encode("utf-8")) > 240:
+        return "is longer than 240 bytes"
+    return ""
+
+
 def fail(msg, code=2):
     print(msg, file=sys.stderr)
     sys.exit(code)

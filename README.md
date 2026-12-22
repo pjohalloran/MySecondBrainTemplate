@@ -20,6 +20,7 @@ you clip / drop a file ──▶ raw/            immutable sources
 | git | history and sync | `xcode-select --install` |
 | python3 | check script and search index (standard library only) | `xcode-select --install` |
 | ripgrep (`rg`) | exact-text search and the search fallback | `brew install ripgrep` |
+| pandoc, poppler (optional) | the document inbox: convert PDF and Word files to markdown | `brew install pandoc poppler` |
 | SQLite with FTS5 | ranked search | already in macOS's `/usr/bin/sqlite3` and in python3's `sqlite3` module; nothing to install |
 | [Obsidian](https://obsidian.md) | viewing and browsing the wiki | download from the site |
 | Claude Code or Codex | the agent that maintains `wiki/` | see their own install docs |
@@ -38,7 +39,7 @@ On Linux, install `git`, `python3` and `ripgrep` with your package manager. `./s
 ## Daily use
 | Action | How |
 |---|---|
-| Capture | Web Clipper → `raw/`, or drop a note or PDF in `raw/` |
+| Capture | Web Clipper → `raw/`, a note in `raw/`, or a document (PDF, Word, ...) dropped in `inbox/` |
 | File it | `/ingest` (Codex: `$ingest`), or say "ingest", or let the scheduled job do it |
 | Ask | `/ask what do I know about <topic>?` |
 | Daily brief | `/daily` |
@@ -47,6 +48,7 @@ On Linux, install `git`, `python3` and `ripgrep` with your package manager. `./s
 | Health check | `./scripts/check-vault.sh` |
 
 ## Guides
+- [docs/phone-sync.md](docs/phone-sync.md): optional: mirror the vault to iCloud for Obsidian on the iPhone, clip from Safari, drop documents in `inbox/` for the Mac to convert, and run it automatically.
 - [docs/usage.md](docs/usage.md): the daily and weekly workflow, search, reliability labels, how `raw/` stays immutable, how re-clips work, how the wiki is organised as it grows.
 - [docs/web-clipper.md](docs/web-clipper.md): install, import the template, and every setting.
 - [docs/agents.md](docs/agents.md): how Claude Code and Codex find the rules and skills, and the triggers.

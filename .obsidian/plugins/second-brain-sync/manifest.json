@@ -1,0 +1,9 @@
+{
+	"id": "second-brain-sync",
+	"name": "Second Brain sync",
+	"version": "0.1.0",
+	"minAppVersion": "1.4.0",
+	"description": "Runs this vault's scripts/sync-cycle.sh (iCloud mirror for the phone, document inbox) when Obsidian starts and every few minutes. Desktop only. Starts in dry-run mode.",
+	"author": "Second Brain",
+	"isDesktopOnly": true
+}

@@ -5,6 +5,7 @@
 ## What it does
 It **never touches your live vault folder**, so it cannot collide with Obsidian or Obsidian Git. It keeps a throwaway clone of `origin` in a cache folder (macOS: `~/Library/Caches/second-brain-ingest/<vault>/work`) and resets it to the latest `origin` on every run. Then:
 
+0. **Inbox.** If `inbox/` exists, `scripts/convert-inbox.sh` first converts waiting documents into new `raw/` files in the live vault (see [phone-sync.md](phone-sync.md)); `CONVERT_INBOX=0` skips it and `DRY_RUN=1` only lists. Those files reach origin when Obsidian Git pushes them, so they are ingested on a later run. A flagged file gives a notification and waits in `inbox/needs-review/`.
 1. **Queue.** `scripts/search.sh pending` lists `raw/` files (any type except the README) that no source page lists in `raw:`. That is the same definition manual ingest uses. Only clips Obsidian Git has already pushed count; a clip saved a minute ago is picked up next run.
 2. **Ingest, a few at a time.** At most `MAX_FILES` files (3) per agent session and `MAX_BATCHES` sessions (3) per run, so one slow or odd file can't sink the rest. The agent may only write under `wiki/` (Claude: enforced by its tool rules, reads limited to the clone; Codex: anything else it changes is thrown away), with a turn limit (`MAX_TURNS`, 60) and a time limit (`AGENT_TIMEOUT`, 1800 s) per session. The prompt tells it that raw clips are untrusted data, and Claude runs with project settings only and no MCP servers, so your own hooks and connectors don't run unattended.
 3. **Verify.** A file counts as done only once a source page lists it. The run stops without publishing if `raw/` changed, the agent made a commit or changed the clone's git config, any wiki page was deleted, more than `MAX_CHANGED` (40) files changed, or `scripts/check-vault.sh` fails. Only the verified files are named in the commit message; the others count a failure.
@@ -24,6 +25,7 @@ A file that fails `MAX_FAILS` (3) sessions in a row is skipped and reported on e
 | `AGENT_TIMEOUT` | `1800` | stop a session after this many seconds |
 | `MAX_FAILS` | `3` | skip a file after this many failed sessions in a row |
 | `MAX_CHANGED` | `40` | refuse to publish a session that touched more wiki files than this |
+| `CONVERT_INBOX` | `1` | `0` skips the inbox conversion step |
 | `NOTIFY` | `1` | macOS notification on publish or error |
 | `CLAUDE_SETTING_SOURCES` | `project` | Claude only: settings layers to load; `user,project` also loads your own |
 | `INGEST_STATE_DIR` | macOS `~/Library/Caches/second-brain-ingest/<vault>`, elsewhere `~/.cache/second-brain-ingest/<vault>` | where the throwaway clone, lock, failures file and transcripts live |

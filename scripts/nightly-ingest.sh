@@ -4,7 +4,8 @@
 (return 0 2>/dev/null) && { echo "Don't source this; run it as ./scripts/nightly-ingest.sh" >&2; return 1; }
 # Scheduled ingest (despite the name, runs whenever launchd fires it).
 #
-# It NEVER touches your live vault folder, so it cannot collide with Obsidian or Obsidian Git:
+# Step 0 converts documents waiting in inbox/ into new raw/ files (scripts/convert-inbox.sh; skip with CONVERT_INBOX=0).
+# The rest NEVER touches your live vault folder, so it cannot collide with Obsidian or Obsidian Git:
 #   1. keep a throwaway clone of origin in a cache folder (created on first run, reset to origin on every run)
 #   2. find raw/ files already pushed to origin that no source page lists yet (`scripts/search.sh pending`, the same
 #      definition manual ingest uses), a few at a time
@@ -105,6 +106,20 @@ if [[ -d "$LOCK" && -n "$(find "$LOCK" -maxdepth 0 -mmin +360 2>/dev/null)" ]]; 
 fi
 mkdir "$LOCK" 2>/dev/null || { log "already running, skipping"; exit 0; }
 LOCKED=1
+
+# --- Step 0: convert documents waiting in inbox/ (the live vault) ---------------------------------------------------
+# Writes new raw/ files into the live vault, where Obsidian Git commits and pushes them; the ingest below only sees
+# what is already on origin, so a freshly converted file is ingested on a later run. Best effort: it never stops the
+# run. (The phone's files reach inbox/ through scripts/mirror-icloud.sh; see docs/phone-sync.md.) CONVERT_INBOX=0 skips it.
+if [[ "${CONVERT_INBOX:-1}" == "1" && -d "$VAULT/inbox" && -x "$VAULT/scripts/convert-inbox.sh" ]]; then
+  conv_args=(); [[ "$DRY_RUN" == "1" ]] && conv_args=(--dry-run)
+  conv_rc=0; "$VAULT/scripts/convert-inbox.sh" ${conv_args[@]+"${conv_args[@]}"} || conv_rc=$?
+  case "$conv_rc" in
+    0) ;;
+    3) notify "Some inbox files need review (see inbox/needs-review)." ;;
+    *) log "WARN convert-inbox.sh exited $conv_rc; continuing with the ingest" ;;
+  esac
+fi
 
 w() { git -C "$WORK" "$@"; }   # git inside the throwaway clone
 

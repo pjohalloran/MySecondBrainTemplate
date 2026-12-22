@@ -6,6 +6,10 @@
 
 # Agent tool folders are local only; the real rules and skills live in .ai/
 # (symlinks are created by scripts/link-agents.sh)
+# Obsidian Shell commands plugin (not used): machine-specific, and it runs commands
+.obsidian/plugins/obsidian-shellcommands/
+# Second Brain sync plugin: the code (main.js, manifest.json) is tracked; its settings are per machine
+.obsidian/plugins/second-brain-sync/data.json
 .claude/settings.local.json
 .claude/skills
 .agents/
@@ -21,3 +25,9 @@ __pycache__/
 *.log
 .DS_Store
 Thumbs.db
+
+# Document inbox: originals (PDFs, Word files) stay on the Mac and in the iCloud mirror, out of git; only the converted
+# markdown in raw/ is committed. The README and .gitkeep keep the folder itself.
+inbox/*
+!inbox/.gitkeep
+!inbox/README.md

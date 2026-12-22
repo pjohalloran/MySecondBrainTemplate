@@ -36,6 +36,11 @@ if have sqlite3; then
 else
   warn "sqlite3 CLI not found. macOS ships it at /usr/bin/sqlite3, so check your PATH; it's only needed for ad-hoc SQL (scripts/search.sh sql works without it)"
 fi
+# Document inbox (scripts/convert-inbox.sh): needed only if you drop PDFs and documents into inbox/
+if have pdftotext; then pass "pdftotext (PDF to text, from poppler, for the document inbox)"; else warn "pdftotext missing: PDFs in inbox/ can't be converted: $(brew_hint poppler)"; fi
+if have pandoc; then pass "pandoc $(pandoc --version | head -1 | awk '{print $2}') (Word, OpenDocument, RTF, HTML, EPUB to markdown, for the document inbox)"
+elif have textutil; then warn "pandoc missing: inbox/ falls back to macOS textutil (plain text only, no headings or tables): $(brew_hint pandoc)"
+else warn "pandoc missing: Word, RTF and HTML files in inbox/ can't be converted: $(brew_hint pandoc)"; fi
 # Needed only for some jobs: warn, never fail
 if have rsync; then pass "rsync (template repo sync)"; else warn "rsync missing: only needed by scripts/update-template.sh ($(brew_hint rsync))"; fi
 if have ssh; then pass "ssh (git remote and the scheduled ingest)"; else warn "ssh not found: needed to sync with an ssh remote"; fi

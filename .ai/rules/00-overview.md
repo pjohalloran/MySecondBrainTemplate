@@ -14,8 +14,12 @@ The human curates sources and asks questions; you do the reading, filing, linkin
 | Folder | Owner | Rule |
 |---|---|---|
 | `raw/` | Human | **Immutable.** Source material (web clips, PDFs, transcripts, notes). Never edit, rename or delete. |
+| `inbox/` | Human | Documents dropped in from the phone or Mac. `scripts/convert-inbox.sh` turns them into new `raw/` files and moves the originals to `inbox/done/` (or `inbox/needs-review/`). Gitignored. Not a source: never ingest from it. |
 | `wiki/` | You | Everything here is written and maintained by you. The human may read but should rarely edit. |
 | `AGENTS.md`, `CLAUDE.md`, `.ai/` | Both | The schema: pointer files plus `.ai/rules/` and `.ai/skills/`. Propose changes to it; don't silently rewrite it. |
+
+## Phone and iCloud
+The repo stays in `~/work/...`; `scripts/mirror-icloud.sh` keeps a copy in an iCloud vault folder for Obsidian on the iPhone (see `docs/phone-sync.md`). The phone only adds new Web Clipper files to `raw/` and documents to `inbox/`, and never edits or deletes anything in `raw/`. Checks, conversion, git and ingest run on the Mac only. Report mirror conflicts, refused file names and anything in `inbox/needs-review/`; never resolve them by editing `raw/`.
 
 ## wiki/ layout
 ```
